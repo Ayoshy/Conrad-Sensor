@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/ConradSensor/ConradSensor.csproj" />
+  <Project Path="tests/ConradSensor.Tests/ConradSensor.Tests.csproj" />
+</Solution>
