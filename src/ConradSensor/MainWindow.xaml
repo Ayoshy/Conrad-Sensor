@@ -158,6 +158,13 @@
                                    Margin="9,0,0,0" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button x:Name="HeatwaveButton"
+                                Style="{StaticResource ChromeButtonStyle}"
+                                Content="🔥"
+                                ToolTip="Activer le mode canicule"
+                                FontFamily="Segoe UI Emoji"
+                                FontSize="14"
+                                Click="HeatwaveButton_Click" />
                         <Button Style="{StaticResource ChromeButtonStyle}"
                                 Content="⚙"
                                 ToolTip="Paramètres"
@@ -462,6 +469,15 @@
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Top"
                                         Margin="0,-5,-7,0">
+                                <Button x:Name="DockHeatwaveButton"
+                                        Style="{StaticResource ChromeButtonStyle}"
+                                        Width="22"
+                                        Height="20"
+                                        Content="🔥"
+                                        ToolTip="Activer le mode canicule"
+                                        FontFamily="Segoe UI Emoji"
+                                        FontSize="10"
+                                        Click="HeatwaveButton_Click" />
                                 <Button Style="{StaticResource ChromeButtonStyle}"
                                         Width="22"
                                         Height="20"

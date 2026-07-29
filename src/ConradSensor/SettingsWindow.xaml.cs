@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using Color = System.Windows.Media.Color;
 using ComboBox = System.Windows.Controls.ComboBox;
 using InputKey = System.Windows.Input.Key;
 using InputKeyEventArgs = System.Windows.Input.KeyEventArgs;
@@ -47,8 +48,9 @@ public partial class SettingsWindow : Window
 
     internal void SetGpuControlLoading()
     {
-        GpuControlStatusText.Text = "Connexion à MSI Afterburner…";
-        GpuControlStatusDot.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x61, 0x6D, 0x7E));
+        GpuControlStatusText.Text = "Connexion au pilote NVIDIA…";
+        GpuControlStatusDot.Fill = new SolidColorBrush(
+            Color.FromRgb(0x61, 0x6D, 0x7E));
         FanManualToggle.IsEnabled = false;
         FanSlider.IsEnabled = false;
         ThermalSlider.IsEnabled = false;
@@ -64,16 +66,25 @@ public partial class SettingsWindow : Window
             GpuControlStatusText.Text = state.Status;
             GpuControlStatusDot.Fill = new SolidColorBrush(
                 state.Available
-                    ? System.Windows.Media.Color.FromRgb(0x58, 0xF0, 0xAE)
-                    : System.Windows.Media.Color.FromRgb(0xE4, 0x6A, 0x78));
+                    ? Color.FromRgb(0x58, 0xF0, 0xAE)
+                    : Color.FromRgb(0xE4, 0x6A, 0x78));
 
-            FanManualToggle.IsChecked = state.FanControlSupported && !state.FanAuto;
-            FanSlider.Minimum = state.FanControlSupported ? state.FanMinPercent : 0;
-            FanSlider.Maximum = state.FanControlSupported ? state.FanMaxPercent : 100;
-            FanSlider.Value = state.FanControlSupported
-                ? Math.Clamp(state.FanPercent, state.FanMinPercent, state.FanMaxPercent)
+            FanManualToggle.IsChecked =
+                state.FanControlSupported && !state.FanAuto;
+            FanSlider.Minimum = state.FanControlSupported
+                ? state.FanMinPercent
                 : 0;
-            FanManualToggle.IsEnabled = state.Available && state.FanControlSupported;
+            FanSlider.Maximum = state.FanControlSupported
+                ? state.FanMaxPercent
+                : 100;
+            FanSlider.Value = state.FanControlSupported
+                ? Math.Clamp(
+                    state.FanPercent,
+                    state.FanMinPercent,
+                    state.FanMaxPercent)
+                : 0;
+            FanManualToggle.IsEnabled =
+                state.Available && state.FanControlSupported;
 
             ThermalSlider.Minimum = state.ThermalControlSupported
                 ? state.ThermalMinCelsius
@@ -87,10 +98,12 @@ public partial class SettingsWindow : Window
                     state.ThermalMinCelsius,
                     state.ThermalMaxCelsius)
                 : 0;
-            ThermalSlider.IsEnabled = state.Available && state.ThermalControlSupported;
+            ThermalSlider.IsEnabled =
+                state.Available && state.ThermalControlSupported;
             ApplyGpuControlButton.IsEnabled =
                 state.Available &&
-                (state.FanControlSupported || state.ThermalControlSupported);
+                (state.FanControlSupported ||
+                 state.ThermalControlSupported);
         }
         finally
         {
@@ -103,8 +116,10 @@ public partial class SettingsWindow : Window
     internal void ShowGpuControlError(string message)
     {
         GpuControlStatusText.Text = message;
-        GpuControlStatusDot.Fill = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xE4, 0x6A, 0x78));
-        ApplyGpuControlButton.IsEnabled = _gpuControlState?.Available == true;
+        GpuControlStatusDot.Fill = new SolidColorBrush(
+            Color.FromRgb(0xE4, 0x6A, 0x78));
+        ApplyGpuControlButton.IsEnabled =
+            _gpuControlState?.Available == true;
     }
 
     private void GpuControl_Changed(object sender, RoutedEventArgs e)
@@ -129,17 +144,19 @@ public partial class SettingsWindow : Window
             ? $"{(int)Math.Round(FanSlider.Value)} %"
             : "AUTO";
         FanRangeText.Text = state?.FanControlSupported == true
-            ? $"Plage matérielle : {state.FanMinPercent}–{state.FanMaxPercent} % · Auto disponible"
+            ? $"Plage native : {state.FanMinPercent}–{state.FanMaxPercent} % · Auto disponible"
             : "Contrôle des ventilateurs indisponible";
         ThermalValueText.Text = state?.ThermalControlSupported == true
             ? $"{(int)Math.Round(ThermalSlider.Value)} °C"
             : "—";
         ThermalRangeText.Text = state?.ThermalControlSupported == true
-            ? $"Plage VBIOS : {state.ThermalMinCelsius}–{state.ThermalMaxCelsius} °C · minimum matériel"
+            ? $"Plage native : {state.ThermalMinCelsius}–{state.ThermalMaxCelsius} °C · confirmation Windows"
             : "Cible thermique indisponible";
     }
 
-    private void ApplyGpuControlButton_Click(object sender, RoutedEventArgs e)
+    private void ApplyGpuControlButton_Click(
+        object sender,
+        RoutedEventArgs e)
     {
         if (_gpuControlState?.Available != true)
         {
@@ -149,10 +166,11 @@ public partial class SettingsWindow : Window
         var request = new GpuControlRequest(
             FanManual: FanManualToggle.IsChecked == true,
             FanPercent: (int)Math.Round(FanSlider.Value),
-            ThermalLimitCelsius: (int)Math.Round(ThermalSlider.Value));
+            ThermalLimitCelsius:
+                (int)Math.Round(ThermalSlider.Value));
 
         ApplyGpuControlButton.IsEnabled = false;
-        GpuControlStatusText.Text = "Application des réglages…";
+        GpuControlStatusText.Text = "Application native en cours…";
         GpuControlApplyRequested?.Invoke(this, request);
     }
 

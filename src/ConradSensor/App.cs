@@ -6,8 +6,14 @@ namespace ConradSensor;
 internal static class App
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (ElevatedGpuControlHost.TryRunHelper(args, out var exitCode))
+        {
+            Environment.ExitCode = exitCode;
+            return;
+        }
+
         using var mutex = new Mutex(
             initiallyOwned: true,
             "Local\\ConradSensor",

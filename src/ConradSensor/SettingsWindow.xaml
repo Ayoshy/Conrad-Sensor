@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Conrad Sensor — Paramètres"
         Width="470"
-        Height="790"
+        Height="820"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -62,13 +62,134 @@
             <Setter Property="Padding" Value="16,13" />
         </Style>
 
+        <Style x:Key="DarkComboBoxItemStyle" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#DCE3EC" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="11,8" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="ItemBackground"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="7"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="ItemBackground"
+                                        Property="Background"
+                                        Value="#24303D" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBackground"
+                                        Property="Background"
+                                        Value="#263F3A" />
+                                <Setter Property="Foreground" Value="#7BF2BD" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style TargetType="ComboBox">
             <Setter Property="Width" Value="190" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="Background" Value="#202833" />
+            <Setter Property="Height" Value="38" />
             <Setter Property="Foreground" Value="#F7F8FA" />
-            <Setter Property="BorderBrush" Value="#34404F" />
-            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="Background" Value="#1B232E" />
+            <Setter Property="BorderBrush" Value="#344152" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="12,0,38,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ItemContainerStyle"
+                    Value="{StaticResource DarkComboBoxItemStyle}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <Border x:Name="ComboBorder"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="10">
+                                <Grid>
+                                    <ContentPresenter Margin="{TemplateBinding Padding}"
+                                                      VerticalAlignment="Center"
+                                                      IsHitTestVisible="False"
+                                                      Content="{TemplateBinding SelectionBoxItem}"
+                                                      ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                      ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}" />
+                                    <Path Width="8"
+                                          Height="5"
+                                          Margin="0,0,14,0"
+                                          HorizontalAlignment="Right"
+                                          VerticalAlignment="Center"
+                                          Fill="#8C97A8"
+                                          Stretch="Fill"
+                                          Data="M 0 0 L 4 4 L 8 0 Z"
+                                          IsHitTestVisible="False" />
+                                    <ToggleButton x:Name="DropDownToggle"
+                                                  Focusable="False"
+                                                  ClickMode="Press"
+                                                  Background="Transparent"
+                                                  BorderThickness="0"
+                                                  IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                        <ToggleButton.Template>
+                                            <ControlTemplate TargetType="ToggleButton">
+                                                <Border Background="Transparent" />
+                                            </ControlTemplate>
+                                        </ToggleButton.Template>
+                                    </ToggleButton>
+                                </Grid>
+                            </Border>
+                            <Popup x:Name="PART_Popup"
+                                   Placement="Bottom"
+                                   AllowsTransparency="True"
+                                   Focusable="False"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   PopupAnimation="Fade">
+                                <Border Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                                        MaxHeight="240"
+                                        Margin="0,6,0,0"
+                                        Padding="4"
+                                        Background="#F5151B24"
+                                        BorderBrush="#405064"
+                                        BorderThickness="1"
+                                        CornerRadius="10">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled"
+                                                  CanContentScroll="True">
+                                        <ItemsPresenter />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger SourceName="DropDownToggle"
+                                     Property="IsMouseOver"
+                                     Value="True">
+                                <Setter TargetName="ComboBorder"
+                                        Property="Background"
+                                        Value="#222C38" />
+                                <Setter TargetName="ComboBorder"
+                                        Property="BorderBrush"
+                                        Value="#4A5B70" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="ComboBorder"
+                                        Property="BorderBrush"
+                                        Value="#55E6A5" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style TargetType="CheckBox">
@@ -122,6 +243,7 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
     </Window.Resources>
 
     <Border Margin="16"
@@ -235,7 +357,7 @@
                                            FontSize="12"
                                            FontWeight="SemiBold" />
                                 <TextBlock x:Name="GpuControlStatusText"
-                                           Text="Lecture de MSI Afterburner…"
+                                           Text="Lecture du pilote NVIDIA…"
                                            Foreground="{StaticResource MutedBrush}"
                                            FontSize="10"
                                            Margin="0,3,0,0" />
@@ -249,7 +371,9 @@
                                      Margin="0,5,1,0" />
                         </Grid>
 
-                        <Border Height="1" Background="#293240" Margin="0,0,0,10" />
+                        <Border Height="1"
+                                Background="#293240"
+                                Margin="0,0,0,10" />
 
                         <Grid>
                             <CheckBox x:Name="FanManualToggle"
@@ -278,7 +402,7 @@
                                    Margin="0,1,0,10" />
 
                         <Grid>
-                            <TextBlock Text="Température maximale GPU"
+                            <TextBlock Text="Cible thermique GPU"
                                        Foreground="#DCE3EC"
                                        FontSize="12" />
                             <TextBlock x:Name="ThermalValueText"

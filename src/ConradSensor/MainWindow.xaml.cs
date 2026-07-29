@@ -19,10 +19,12 @@ public partial class MainWindow : Window
     private bool _fullTopmost;
     private double _fullLeft = double.NaN;
     private double _fullTop = double.NaN;
+    private bool _heatwaveActive;
 
     public event EventHandler? RefreshRequested;
     public event EventHandler? HideRequested;
     public event EventHandler? SettingsRequested;
+    public event EventHandler? HeatwaveRequested;
     public event EventHandler? ViewChanged;
 
     public MainWindow(AppSettings settings)
@@ -98,6 +100,47 @@ public partial class MainWindow : Window
     }
 
     internal void SetTaskbarIcon(System.Windows.Media.ImageSource icon) => Icon = icon;
+
+    internal void SetHeatwaveState(bool active, bool busy = false)
+    {
+        _heatwaveActive = active;
+        var background = active
+            ? Brush("#4A2618")
+            : Brush("#00FFFFFF");
+        var foreground = active
+            ? Brush("#FF8A4C")
+            : Brush("#9BA6B5");
+        var tooltip = busy
+            ? "Application du mode canicule…"
+            : active
+                ? "Désactiver le mode canicule"
+                : "Activer le mode canicule";
+
+        foreach (var button in new[]
+                 {
+                     HeatwaveButton,
+                     DockHeatwaveButton
+                 })
+        {
+            button.IsEnabled = !busy;
+            button.Background = background;
+            button.Foreground = foreground;
+            button.ToolTip = tooltip;
+        }
+    }
+
+    internal void ShowHeatwaveError(string message)
+    {
+        SetHeatwaveState(_heatwaveActive);
+        HeatwaveButton.ToolTip = message;
+        DockHeatwaveButton.ToolTip = message;
+        StatusBorder.Background = Brush("#2A181A");
+        StatusBorder.BorderBrush = Brush("#613139");
+        StatusDot.Fill = Brush("#FF7B72");
+        StatusText.Foreground = Brush("#FF9A93");
+        StatusText.Text = "MODE CANICULE IMPOSSIBLE";
+        StatusDetailText.Text = message;
+    }
 
     internal void ApplySettings(AppSettings settings)
     {
@@ -232,6 +275,9 @@ public partial class MainWindow : Window
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e) =>
         SettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    private void HeatwaveButton_Click(object sender, RoutedEventArgs e) =>
+        HeatwaveRequested?.Invoke(this, EventArgs.Empty);
 
     private void ToggleDockButton_Click(object sender, RoutedEventArgs e) =>
         SetDockedMode(!IsDocked);
