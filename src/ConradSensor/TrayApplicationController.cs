@@ -11,7 +11,7 @@ internal sealed class TrayApplicationController : IDisposable
     private readonly System.Windows.Application _application;
     private readonly AppSettingsService _settingsService = new();
     private readonly HardwareSensorReader _reader = new();
-    private readonly AfterburnerControlService _afterburnerControlService = new();
+    private readonly NativeGpuControlService _gpuControlService = new();
     private readonly MainWindow _window;
     private readonly Forms.NotifyIcon _notifyIcon;
     private readonly DispatcherTimer _refreshTimer;
@@ -20,6 +20,7 @@ internal sealed class TrayApplicationController : IDisposable
     private SettingsWindow? _settingsWindow;
     private bool _hasSnapshot;
     private bool _isExiting;
+    private bool _heatwaveActive;
 
     public TrayApplicationController(System.Windows.Application application)
     {
@@ -29,6 +30,8 @@ internal sealed class TrayApplicationController : IDisposable
         _window.RefreshRequested += async (_, _) => await RefreshAsync();
         _window.HideRequested += (_, _) => _window.Hide();
         _window.SettingsRequested += (_, _) => ShowSettings();
+        _window.HeatwaveRequested +=
+            async (_, _) => await ToggleHeatwaveAsync();
         _window.ViewChanged += (_, _) => PersistCurrentView();
         _window.Closing += (_, eventArgs) =>
         {
@@ -197,8 +200,11 @@ internal sealed class TrayApplicationController : IDisposable
             _settingsWindow.SettingsChanged += OnSettingsChanged;
             _settingsWindow.ResetSettingsRequested += (_, _) =>
                 OnSettingsChanged(_settingsWindow, new AppSettings());
-            _settingsWindow.GpuControlApplyRequested += async (sender, request) =>
-                await ApplyGpuControlAsync((SettingsWindow)sender!, request);
+            _settingsWindow.GpuControlApplyRequested +=
+                async (sender, request) =>
+                    await ApplyGpuControlAsync(
+                        (SettingsWindow)sender!,
+                        request);
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         }
 
@@ -213,8 +219,7 @@ internal sealed class TrayApplicationController : IDisposable
         window.SetGpuControlLoading();
         try
         {
-            var state = await Task.Run(
-                () => _afterburnerControlService.ReadState(startIfNeeded: true));
+            var state = await Task.Run(_gpuControlService.ReadState);
             if (_settingsWindow == window && window.IsVisible)
             {
                 window.ApplyGpuControlState(state);
@@ -226,7 +231,7 @@ internal sealed class TrayApplicationController : IDisposable
             if (_settingsWindow == window && window.IsVisible)
             {
                 window.ShowGpuControlError(
-                    "Impossible de joindre MSI Afterburner.");
+                    "Impossible de joindre le pilote NVIDIA.");
             }
         }
     }
@@ -238,11 +243,13 @@ internal sealed class TrayApplicationController : IDisposable
         try
         {
             var state = await Task.Run(
-                () => _afterburnerControlService.Apply(request));
+                () => _gpuControlService.Apply(request));
             if (_settingsWindow == window && window.IsVisible)
             {
                 window.ApplyGpuControlState(state);
             }
+            _heatwaveActive = false;
+            _window.SetHeatwaveState(active: false);
         }
         catch (Exception exception)
         {
@@ -251,6 +258,36 @@ internal sealed class TrayApplicationController : IDisposable
             {
                 window.ShowGpuControlError(exception.Message);
             }
+        }
+    }
+
+    private async Task ToggleHeatwaveAsync()
+    {
+        var requestedState = !_heatwaveActive;
+        _window.SetHeatwaveState(
+            active: requestedState,
+            busy: true);
+
+        try
+        {
+            var state = await Task.Run(
+                () => _gpuControlService.SetHeatwaveMode(
+                    requestedState));
+            _heatwaveActive = requestedState;
+            _window.SetHeatwaveState(_heatwaveActive);
+
+            if (_settingsWindow?.IsVisible == true)
+            {
+                _settingsWindow.ApplyGpuControlState(state);
+            }
+
+            await RefreshAsync();
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            _window.SetHeatwaveState(_heatwaveActive);
+            _window.ShowHeatwaveError(exception.Message);
         }
     }
 
@@ -314,6 +351,7 @@ internal sealed class TrayApplicationController : IDisposable
         _notifyIcon.Visible = false;
         _notifyIcon.Icon?.Dispose();
         _notifyIcon.Dispose();
+        _gpuControlService.Dispose();
         _reader.Dispose();
         _refreshGate.Dispose();
     }

@@ -14,19 +14,25 @@ L’application reprend le langage visuel compact de Codex Meter. Elle affiche l
 - Le bouton `▣` active une vue dockée compacte avec uniquement CPU, GPU et ventilateur GPU.
 - La fermeture masque l’application dans la zone de notification ; le menu du tray permet d’ouvrir directement la vue complète, la vue dockée ou les paramètres.
 - Les températures sont actualisées silencieusement : aucun timestamp ou message de rafraîchissement ne change en permanence à l’écran.
-- Les paramètres donnent aussi accès au ventilateur GPU et à la cible thermique via l’interface locale de MSI Afterburner.
+- Les paramètres donnent accès au ventilateur GPU et à la cible thermique via le pilote NVIDIA, sans MSI Afterburner.
+- Le bouton flamme des vues complète et dockée active le mode Canicule : ventilateur à `100 %` et cible thermique au minimum matériel.
 
 Les paramètres permettent de choisir un intervalle de 1, 2 ou 5 secondes, le comportement au démarrage, le coin de la vue dockée, son mode toujours au premier plan et le lancement avec Windows. Ils sont sauvegardés localement dans `%LOCALAPPDATA%\ConradSensor\settings.json`.
 
-### Refroidissement GPU
+### Refroidissement GPU natif
 
-Cette fonction est volontairement adaptée à la RTX 2060 SUPER installée :
+Cette fonction est adaptée à la RTX 2060 SUPER installée et utilise directement les capacités du pilote NVIDIA :
 
 - ventilateur manuel : `38–100 %`, avec retour au mode `Auto` ;
 - cible thermique : `65–88 °C` ;
-- application uniquement après clic sur `Appliquer au GPU`.
+- application uniquement après clic sur `Appliquer au GPU` ;
+- détection dynamique des plages réellement exposées par le matériel.
 
-Conrad Sensor démarre MSI Afterburner réduit si nécessaire. Afterburner doit rester actif pour appliquer les contrôles. La limite basse de `65 °C` est celle exposée par le VBIOS/pilote de cette carte : l’application la respecte et ne tente pas de contourner le firmware.
+Les valeurs sont bornées avant chaque écriture. Sur le pilote NVIDIA actuel, les deux écritures nécessitent une confirmation Windows : Conrad Sensor démarre donc un helper élevé au premier clic sur `Appliquer au GPU`, puis le conserve uniquement pendant la session. Le helper applique les réglages vérifiés et, si l’application se ferme ou perd la connexion, remet le ventilateur en mode `Auto` et restaure la cible thermique d’origine.
+
+Le mode Canicule est un toggle : un second clic sur la flamme restaure le mode du ventilateur et la cible thermique présents avant son activation. Les deux boutons restent synchronisés et affichent un état orange quand le mode est actif.
+
+MSI Afterburner et tout driver supplémentaire restent inutiles.
 
 ## Lancer en développement
 
@@ -34,7 +40,7 @@ Conrad Sensor démarre MSI Afterburner réduit si nécessaire. Afterburner doit 
 dotnet run --project .\src\ConradSensor\ConradSensor.csproj
 ```
 
-Les températures CPU viennent du flux local read-only de MSI Center ; les données GPU viennent de LibreHardwareMonitor/NVAPI. Les contrôles GPU utilisent la mémoire partagée du SDK MSI Afterburner installé localement. Aucun driver supplémentaire ni élévation administrateur n’est nécessaire sur cette machine.
+Les températures CPU viennent du flux local read-only de MSI Center ; les données et contrôles GPU viennent de LibreHardwareMonitor/NVAPI. MSI Afterburner n’est ni requis ni lancé par Conrad Sensor.
 
 ## Vérifier
 

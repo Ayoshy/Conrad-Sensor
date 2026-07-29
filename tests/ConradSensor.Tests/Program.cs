@@ -29,26 +29,35 @@ var gpuControlState = new GpuControlState(
     ThermalMinCelsius: 65,
     ThermalMaxCelsius: 88,
     Status: "test");
-var lowGpuControlRequest = AfterburnerControlService.NormalizeRequest(
+var lowGpuControlRequest = NativeGpuControlService.NormalizeRequest(
     new GpuControlRequest(
         FanManual: true,
         FanPercent: 0,
         ThermalLimitCelsius: 40),
     gpuControlState);
-Check("fan control clamps to hardware minimum",
+Check("native fan control clamps to hardware minimum",
     lowGpuControlRequest.FanPercent == 38);
-Check("thermal control clamps to VBIOS minimum",
+Check("native thermal control clamps to hardware minimum",
     lowGpuControlRequest.ThermalLimitCelsius == 65);
-var highGpuControlRequest = AfterburnerControlService.NormalizeRequest(
+var highGpuControlRequest = NativeGpuControlService.NormalizeRequest(
     new GpuControlRequest(
         FanManual: true,
         FanPercent: 150,
         ThermalLimitCelsius: 100),
     gpuControlState);
-Check("fan control clamps to hardware maximum",
+Check("native fan control clamps to hardware maximum",
     highGpuControlRequest.FanPercent == 100);
-Check("thermal control clamps to VBIOS maximum",
+Check("native thermal control clamps to hardware maximum",
     highGpuControlRequest.ThermalLimitCelsius == 88);
+
+var heatwaveRequest =
+    NativeGpuControlService.CreateHeatwaveRequest(gpuControlState);
+Check("heatwave uses manual fan mode",
+    heatwaveRequest.FanManual);
+Check("heatwave uses maximum fan speed",
+    heatwaveRequest.FanPercent == 100);
+Check("heatwave uses minimum thermal target",
+    heatwaveRequest.ThermalLimitCelsius == 65);
 
 var settingsPath = Path.Combine(
     Path.GetTempPath(),
@@ -89,32 +98,148 @@ if (args.Contains("--hardware", StringComparer.OrdinalIgnoreCase))
     Check("six CPU cores", snapshot.CpuCores.Count == 6);
 }
 
-if (args.Contains("--gpu-control", StringComparer.OrdinalIgnoreCase))
+if (args.Contains(
+        "--gpu-control-read",
+        StringComparer.OrdinalIgnoreCase))
 {
-    var service = new AfterburnerControlService();
-    var before = service.ReadState(startIfNeeded: true);
+    using var service = new NativeGpuControlService();
+    var state = service.ReadState();
     Console.WriteLine(
-        $"GPU CONTROL available={before.Available} " +
-        $"fanSupported={before.FanControlSupported} " +
-        $"fan={(before.FanAuto ? "AUTO" : $"{before.FanPercent}%")} " +
-        $"fanRange={before.FanMinPercent}-{before.FanMaxPercent}% " +
-        $"thermal={before.ThermalLimitCelsius}C " +
-        $"thermalRange={before.ThermalMinCelsius}-{before.ThermalMaxCelsius}C");
-    Check("Afterburner control available", before.Available);
+        $"GPU CONTROL available={state.Available} " +
+        $"fanSupported={state.FanControlSupported} " +
+        $"fan={(state.FanAuto ? "AUTO" : $"{state.FanPercent}%")} " +
+        $"fanRange={state.FanMinPercent}-{state.FanMaxPercent}% " +
+        $"thermal={state.ThermalLimitCelsius}C " +
+        $"thermalRange={state.ThermalMinCelsius}-{state.ThermalMaxCelsius}C");
+    Check("native GPU control available", state.Available);
+    Check("native fan control available", state.FanControlSupported);
+    Check("native fan range valid",
+        state.FanMinPercent <= state.FanPercent &&
+        state.FanPercent <= state.FanMaxPercent);
+    Check("native thermal control available",
+        state.ThermalControlSupported);
+    Check("native thermal range valid",
+        state.ThermalMinCelsius <= state.ThermalLimitCelsius &&
+        state.ThermalLimitCelsius <= state.ThermalMaxCelsius);
+}
 
-    if (before.Available)
+if (args.Contains(
+        "--gpu-control-fan-smoke",
+        StringComparer.OrdinalIgnoreCase))
+{
+    using var service = new NativeGpuControlService();
+    var before = service.ReadState();
+    double? measuredFanPercent = null;
+    GpuControlState? applied = null;
+
+    try
     {
-        var after = service.Apply(new GpuControlRequest(
+        applied = service.Apply(new GpuControlRequest(
+            FanManual: true,
+            FanPercent: 100,
+            ThermalLimitCelsius: before.ThermalLimitCelsius));
+        Thread.Sleep(TimeSpan.FromSeconds(2));
+
+        using var reader = new HardwareSensorReader();
+        measuredFanPercent = reader.Read().GpuFanPercent;
+        Console.WriteLine(
+            $"FAN SMOKE requested=100% " +
+            $"reported={measuredFanPercent:0}%");
+    }
+    finally
+    {
+        _ = service.Apply(new GpuControlRequest(
+            FanManual: false,
+            FanPercent: before.FanPercent,
+            ThermalLimitCelsius: before.ThermalLimitCelsius));
+    }
+
+    var restored = service.ReadState();
+    Check("native fan entered manual mode",
+        applied?.FanAuto == false);
+    Check("native fan accepted 100 percent",
+        applied?.FanPercent == 100);
+    Check("physical fan reacted to manual target",
+        measuredFanPercent is >= 90);
+    Check("native fan restored to auto",
+        restored.FanAuto);
+}
+
+if (args.Contains(
+        "--gpu-control-thermal-smoke",
+        StringComparer.OrdinalIgnoreCase))
+{
+    using var service = new NativeGpuControlService();
+    var before = service.ReadState();
+    var testTarget = before.ThermalLimitCelsius >
+                     before.ThermalMinCelsius
+        ? before.ThermalLimitCelsius - 1
+        : before.ThermalLimitCelsius + 1;
+    GpuControlState? applied = null;
+
+    try
+    {
+        applied = service.Apply(new GpuControlRequest(
+            FanManual: !before.FanAuto,
+            FanPercent: before.FanPercent,
+            ThermalLimitCelsius: testTarget));
+        Console.WriteLine(
+            $"THERMAL SMOKE requested={testTarget}C " +
+            $"reported={applied.ThermalLimitCelsius}C");
+    }
+    finally
+    {
+        _ = service.Apply(new GpuControlRequest(
             FanManual: !before.FanAuto,
             FanPercent: before.FanPercent,
             ThermalLimitCelsius: before.ThermalLimitCelsius));
-        Check("fan mode preserved after no-op apply",
-            after.FanAuto == before.FanAuto);
-        Check("fan target preserved after no-op apply",
-            before.FanAuto || after.FanPercent == before.FanPercent);
-        Check("thermal target preserved after no-op apply",
-            after.ThermalLimitCelsius == before.ThermalLimitCelsius);
     }
+
+    var restored = service.ReadState();
+    Check("native thermal target changed",
+        applied?.ThermalLimitCelsius == testTarget);
+    Check("native thermal target restored",
+        restored.ThermalLimitCelsius ==
+        before.ThermalLimitCelsius);
+}
+
+if (args.Contains(
+        "--gpu-control-heatwave-smoke",
+        StringComparer.OrdinalIgnoreCase))
+{
+    using var service = new NativeGpuControlService();
+    var before = service.ReadState();
+    GpuControlState? active = null;
+    double? measuredFanPercent = null;
+
+    try
+    {
+        active = service.SetHeatwaveMode(enabled: true);
+        Thread.Sleep(TimeSpan.FromSeconds(2));
+
+        using var reader = new HardwareSensorReader();
+        measuredFanPercent = reader.Read().GpuFanPercent;
+        Console.WriteLine(
+            $"HEATWAVE fan={measuredFanPercent:0}% " +
+            $"thermal={active.ThermalLimitCelsius}C");
+    }
+    finally
+    {
+        _ = service.SetHeatwaveMode(enabled: false);
+    }
+
+    var restored = service.ReadState();
+    Check("heatwave fan reached hardware maximum",
+        active?.FanPercent == before.FanMaxPercent &&
+        measuredFanPercent is >= 90);
+    Check("heatwave thermal target reached hardware minimum",
+        active?.ThermalLimitCelsius ==
+        before.ThermalMinCelsius);
+    Check("heatwave restored fan mode",
+        restored.FanAuto == before.FanAuto);
+    Check("heatwave restored thermal target",
+        restored.ThermalLimitCelsius ==
+        before.ThermalLimitCelsius);
 }
 
 if (failures.Count > 0)
