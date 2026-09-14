@@ -422,9 +422,8 @@ internal sealed class ElevatedGpuControlSession : IDisposable
             return;
         }
 
-        var assemblyPath =
-            typeof(NativeGpuControlService).Assembly.Location;
-        var appHostPath = Path.ChangeExtension(assemblyPath, ".exe");
+        // Assembly.Location is empty in the published single-file executable.
+        var appHostPath = Path.Combine(AppContext.BaseDirectory, "ConradSensor.exe");
         if (!File.Exists(appHostPath))
         {
             throw new InvalidOperationException(

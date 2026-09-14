@@ -1,6 +1,4 @@
 using System.Windows;
-using System.Windows.Interop;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 
@@ -21,6 +19,11 @@ internal sealed class TrayApplicationController : IDisposable
     private bool _hasSnapshot;
     private bool _isExiting;
     private bool _heatwaveActive;
+    private double? _lastHottestCelsius;
+    private readonly WallpaperBridge _wallpaperBridge;
+    private TemperatureSnapshot? _lastSnapshot;
+    private bool _gpuBusy;
+    private string? _gpuError;
 
     public TrayApplicationController(System.Windows.Application application)
     {
@@ -64,7 +67,7 @@ internal sealed class TrayApplicationController : IDisposable
             exitItem
         ]);
 
-        var initialIcon = TrayIconRenderer.Create(null, ThermalLevel.Cool);
+        var initialIcon = TrayIconRenderer.Create(null, _settings.ThemeColorHex);
         _notifyIcon = new Forms.NotifyIcon
         {
             Icon = initialIcon,
@@ -72,7 +75,6 @@ internal sealed class TrayApplicationController : IDisposable
             Text = "Conrad Sensor · initialisation",
             ContextMenuStrip = menu
         };
-        _window.SetTaskbarIcon(ToImageSource(initialIcon));
         _notifyIcon.MouseClick += (_, eventArgs) =>
         {
             if (eventArgs.Button == Forms.MouseButtons.Left)
@@ -84,6 +86,10 @@ internal sealed class TrayApplicationController : IDisposable
         _refreshTimer = new DispatcherTimer(DispatcherPriority.Background);
         ApplyRefreshInterval();
         _refreshTimer.Tick += async (_, _) => await RefreshAsync();
+        _wallpaperBridge = new WallpaperBridge(WallpaperBridge.LoadToken(),
+            () => Task.Run(_gpuControlService.ReadState),
+            command => _application.Dispatcher.InvokeAsync(
+                () => HandleWallpaperCommandAsync(command)).Task.Unwrap());
     }
 
     public void Start()
@@ -110,6 +116,63 @@ internal sealed class TrayApplicationController : IDisposable
 
         _refreshTimer.Start();
         _ = RefreshAsync();
+        _ = StartWallpaperBridgeAsync();
+    }
+
+    private async Task StartWallpaperBridgeAsync()
+    {
+        try { await _wallpaperBridge.StartAsync(); }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine(exception);
+            _notifyIcon.ShowBalloonTip(5000, "Conrad Sensor",
+                "Connexion au fond indisponible : " + exception.Message, Forms.ToolTipIcon.Warning);
+        }
+    }
+
+    private void PublishWallpaperState() => _wallpaperBridge.State =
+        new(_lastSnapshot, _heatwaveActive, _gpuBusy, _gpuError);
+
+    private async Task HandleWallpaperCommandAsync(WallpaperCommand command)
+    {
+        if (_isExiting) throw new InvalidOperationException("Conrad se ferme.");
+        if (command.Action == "heatwave")
+        {
+            var enabled = command.Enabled!.Value;
+            await ChangeGpuAsync(() => _gpuControlService.SetHeatwaveMode(enabled), enabled);
+        }
+        else
+        {
+            await ChangeGpuAsync(() => _gpuControlService.Apply(command.Settings!), false);
+        }
+    }
+
+    private async Task<GpuControlState> ChangeGpuAsync(Func<GpuControlState> change, bool heatwave)
+    {
+        if (_gpuBusy) throw new InvalidOperationException("Un réglage GPU est déjà en cours.");
+        _gpuBusy = true;
+        _gpuError = null;
+        _window.SetHeatwaveState(_heatwaveActive, busy: true);
+        PublishWallpaperState();
+        try
+        {
+            var state = await Task.Run(change);
+            _heatwaveActive = heatwave;
+            if (_settingsWindow?.IsVisible == true) _settingsWindow.ApplyGpuControlState(state);
+            await RefreshAsync();
+            return state;
+        }
+        catch (Exception exception)
+        {
+            _gpuError = exception.Message;
+            throw;
+        }
+        finally
+        {
+            _gpuBusy = false;
+            _window.SetHeatwaveState(_heatwaveActive);
+            PublishWallpaperState();
+        }
     }
 
     private async Task RefreshAsync()
@@ -128,6 +191,8 @@ internal sealed class TrayApplicationController : IDisposable
 
             _window.SetRefreshing(true);
             var snapshot = await Task.Run(_reader.Read);
+            _lastSnapshot = snapshot;
+            PublishWallpaperState();
             _window.Render(snapshot);
             UpdateTray(snapshot);
             _hasSnapshot = true;
@@ -137,6 +202,8 @@ internal sealed class TrayApplicationController : IDisposable
             System.Diagnostics.Debug.WriteLine(exception);
             _window.ShowError("Vérifie que MSI Center et ses services sont actifs.");
             _notifyIcon.Text = "Conrad Sensor · capteurs indisponibles";
+            _lastSnapshot = null;
+            PublishWallpaperState();
         }
         finally
         {
@@ -147,11 +214,10 @@ internal sealed class TrayApplicationController : IDisposable
 
     private void UpdateTray(TemperatureSnapshot snapshot)
     {
-        var assessment = ThermalAssessment.From(snapshot);
+        _lastHottestCelsius = snapshot.HottestCelsius;
         var previousIcon = _notifyIcon.Icon;
-        var nextIcon = TrayIconRenderer.Create(snapshot.HottestCelsius, assessment.Level);
+        var nextIcon = TrayIconRenderer.Create(snapshot.HottestCelsius, _settings.ThemeColorHex);
         _notifyIcon.Icon = nextIcon;
-        _window.SetTaskbarIcon(ToImageSource(nextIcon));
         previousIcon?.Dispose();
 
         var cpu = SensorFormatting.Temperature(snapshot.CpuPackageCelsius);
@@ -242,8 +308,8 @@ internal sealed class TrayApplicationController : IDisposable
     {
         try
         {
-            var state = await Task.Run(
-                () => _gpuControlService.Apply(request));
+            var state = await ChangeGpuAsync(
+                () => _gpuControlService.Apply(request), false);
             if (_settingsWindow == window && window.IsVisible)
             {
                 window.ApplyGpuControlState(state);
@@ -263,25 +329,10 @@ internal sealed class TrayApplicationController : IDisposable
 
     private async Task ToggleHeatwaveAsync()
     {
-        var requestedState = !_heatwaveActive;
-        _window.SetHeatwaveState(
-            active: requestedState,
-            busy: true);
-
         try
         {
-            var state = await Task.Run(
-                () => _gpuControlService.SetHeatwaveMode(
-                    requestedState));
-            _heatwaveActive = requestedState;
-            _window.SetHeatwaveState(_heatwaveActive);
-
-            if (_settingsWindow?.IsVisible == true)
-            {
-                _settingsWindow.ApplyGpuControlState(state);
-            }
-
-            await RefreshAsync();
+            var requestedState = !_heatwaveActive;
+            await ChangeGpuAsync(() => _gpuControlService.SetHeatwaveMode(requestedState), requestedState);
         }
         catch (Exception exception)
         {
@@ -305,6 +356,7 @@ internal sealed class TrayApplicationController : IDisposable
         ApplyRefreshInterval();
         _window.ApplySettings(_settings);
         _settingsWindow?.ApplySettings(_settings);
+        RefreshTrayColor();
     }
 
     private void PersistCurrentView()
@@ -322,14 +374,13 @@ internal sealed class TrayApplicationController : IDisposable
     private void ApplyRefreshInterval() =>
         _refreshTimer.Interval = TimeSpan.FromSeconds(_settings.RefreshIntervalSeconds);
 
-    private static BitmapSource ToImageSource(System.Drawing.Icon icon)
+    private void RefreshTrayColor()
     {
-        var source = Imaging.CreateBitmapSourceFromHIcon(
-            icon.Handle,
-            Int32Rect.Empty,
-            BitmapSizeOptions.FromWidthAndHeight(64, 64));
-        source.Freeze();
-        return source;
+        var previousIcon = _notifyIcon.Icon;
+        _notifyIcon.Icon = TrayIconRenderer.Create(
+            _lastHottestCelsius,
+            _settings.ThemeColorHex);
+        previousIcon?.Dispose();
     }
 
     private static string TruncateTooltip(string value) =>
@@ -347,6 +398,7 @@ internal sealed class TrayApplicationController : IDisposable
 
     public void Dispose()
     {
+        _wallpaperBridge.DisposeAsync().AsTask().GetAwaiter().GetResult();
         _refreshTimer.Stop();
         _notifyIcon.Visible = false;
         _notifyIcon.Icon?.Dispose();

@@ -34,6 +34,48 @@ Le mode Canicule est un toggle : un second clic sur la flamme restaure le mode d
 
 MSI Afterburner et tout driver supplémentaire restent inutiles.
 
+## Fond GTA VI — Conrad intégré
+
+La version 0.4 ajoute un panneau rose/violet sous le compte à rebours du fond
+`gta-vi-wallpaper`. Il reste dans la moitié droite du fond étendu : températures
+CPU/GPU, charges, ventilateur, puissance, six cœurs, mode Canicule et réglages
+GPU. Les volets s'ouvrent au clic et le panneau se replace avec le timer.
+
+Conrad doit tourner, éventuellement uniquement dans la zone de notification.
+Il expose les dernières mesures sur `127.0.0.1:19187`. La liaison exige une clé
+locale aléatoire pour chaque lecture et chaque commande ; elle n'écoute pas sur
+le réseau. Les commandes restent bornées et appliquées par le service NVIDIA
+existant, avec sa confirmation Windows et sa restauration à la fermeture.
+Un réglage en cours bloque les autres écritures, dans l'app comme dans le fond.
+
+Les fichiers d'intégration sont dans `integrations/gta-vi-wallpaper`.
+Copiez-les dans le pack GTA existant, puis associez ce PC :
+
+```powershell
+& .\scripts\pair-wallpaper.ps1
+```
+
+Le paramètre `-WallpaperPath` permet de cibler une autre installation.
+Rechargez ensuite le fond dans Wallpaper Engine. Ne publiez pas le fichier
+`conrad-connection.js` généré : il contient l'association privée à ce PC.
+Sans Conrad, les valeurs passent à « — », les commandes GPU se désactivent
+et la connexion est retentée automatiquement. Les lectures cessent pendant
+la pause du fond et reprennent immédiatement ensuite.
+
+Validation : les tests .NET couvrent l'association, les commandes invalides,
+la remontée d'erreur et la lecture réelle des capteurs avec `--hardware`.
+Les vérifications Web couvrent les volets, les commandes sans écriture
+matérielle, les bornes de l'écran secondaire et la déconnexion/reconnexion.
+
+Le script `scripts/check-wallpaper.cjs` utilise `playwright-core` (ou le module
+indiqué par `PLAYWRIGHT_MODULE`) et un Chromium installé (`CHROMIUM_EXECUTABLE`
+si nécessaire). Il intercepte les écritures GPU : il ne change pas le matériel.
+
+Le pack local comprend aussi le bloc Codex Meter. Son association est gérée par
+`scripts/pair-wallpaper.ps1` dans le projet voisin **Codex Meter**, sur le port
+local distinct `19188`. Gardez les deux applications en arrière-plan pour les
+deux sources de données. Les volets partagent la place disponible sous le timer.
+
 ## Lancer en développement
 
 ```powershell

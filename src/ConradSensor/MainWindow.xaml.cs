@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _settings = AppSettingsService.Normalize(settings);
+        ApplyTheme();
         RenderCoreCards([]);
     }
 
@@ -99,8 +100,6 @@ public partial class MainWindow : Window
         DockGpuFanText.Text = "—";
     }
 
-    internal void SetTaskbarIcon(System.Windows.Media.ImageSource icon) => Icon = icon;
-
     internal void SetHeatwaveState(bool active, bool busy = false)
     {
         _heatwaveActive = active;
@@ -145,6 +144,7 @@ public partial class MainWindow : Window
     internal void ApplySettings(AppSettings settings)
     {
         _settings = AppSettingsService.Normalize(settings);
+        ApplyTheme();
         if (IsDocked)
         {
             Topmost = _settings.DockedAlwaysOnTop;
@@ -253,6 +253,29 @@ public partial class MainWindow : Window
 
     private static SolidColorBrush Brush(string hex) =>
         new((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex));
+
+    private void ApplyTheme()
+    {
+        var accent = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(
+            _settings.ThemeColorHex);
+        WindowFrame.Background = new SolidColorBrush(Blend(
+            System.Windows.Media.Color.FromRgb(0x0C, 0x10, 0x16), accent, 0.14));
+        WindowFrame.BorderBrush = new SolidColorBrush(Blend(
+            System.Windows.Media.Color.FromRgb(0x34, 0x40, 0x4F), accent, 0.22));
+        BrandBadge.Background = new SolidColorBrush(accent);
+        ThemeGlow.Fill = new RadialGradientBrush(
+            System.Windows.Media.Color.FromArgb(0x42, accent.R, accent.G, accent.B),
+            System.Windows.Media.Color.FromArgb(0x00, accent.R, accent.G, accent.B));
+    }
+
+    private static System.Windows.Media.Color Blend(
+        System.Windows.Media.Color baseColor,
+        System.Windows.Media.Color accent,
+        double amount) =>
+        System.Windows.Media.Color.FromRgb(
+            (byte)Math.Round(baseColor.R + ((accent.R - baseColor.R) * amount)),
+            (byte)Math.Round(baseColor.G + ((accent.G - baseColor.G) * amount)),
+            (byte)Math.Round(baseColor.B + ((accent.B - baseColor.B) * amount)));
 
     private void TitleBar_MouseLeftButtonDown(object sender, InputMouseButtonEventArgs e)
     {

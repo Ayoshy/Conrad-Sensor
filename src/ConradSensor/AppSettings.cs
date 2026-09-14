@@ -28,12 +28,15 @@ public enum DockCorner
 
 public sealed record AppSettings
 {
+    public const string DefaultThemeColorHex = "#55E6A5";
+
     public int RefreshIntervalSeconds { get; init; } = 2;
     public StartupBehavior StartupBehavior { get; init; } = StartupBehavior.FullWindow;
     public bool DockedAlwaysOnTop { get; init; } = true;
     public DockCorner DockCorner { get; init; } = DockCorner.TopRight;
     public bool StartWithWindows { get; init; }
     public WindowView LastView { get; init; } = WindowView.Full;
+    public string ThemeColorHex { get; init; } = DefaultThemeColorHex;
 }
 
 internal sealed class AppSettingsService
@@ -122,13 +125,22 @@ internal sealed class AppSettingsService
         var lastView = Enum.IsDefined(settings.LastView)
             ? settings.LastView
             : WindowView.Full;
+        var themeColor = IsHexColor(settings.ThemeColorHex)
+            ? settings.ThemeColorHex.ToUpperInvariant()
+            : AppSettings.DefaultThemeColorHex;
 
         return settings with
         {
             RefreshIntervalSeconds = interval,
             StartupBehavior = startup,
             DockCorner = corner,
-            LastView = lastView
+            LastView = lastView,
+            ThemeColorHex = themeColor
         };
     }
+
+    private static bool IsHexColor(string? value) =>
+        value is { Length: 7 } &&
+        value[0] == '#' &&
+        value[1..].All(Uri.IsHexDigit);
 }

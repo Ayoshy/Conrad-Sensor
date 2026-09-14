@@ -94,7 +94,8 @@
             CornerRadius="22"
             ClipToBounds="True">
         <Grid>
-            <Ellipse Width="330"
+            <Ellipse x:Name="ThemeGlow"
+                     Width="330"
                      Height="330"
                      HorizontalAlignment="Right"
                      VerticalAlignment="Top"
@@ -138,7 +139,8 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="23"
+                        <Border x:Name="BrandBadge"
+                                Width="23"
                                 Height="23"
                                 CornerRadius="7"
                                 Background="{StaticResource AccentGradient}">

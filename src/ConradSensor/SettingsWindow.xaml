@@ -291,7 +291,10 @@
                         Click="CloseButton_Click" />
             </Grid>
 
-            <StackPanel Grid.Row="1" Margin="28,7,28,24">
+            <ScrollViewer Grid.Row="1"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="28,7,28,24">
                 <TextBlock Text="COMPORTEMENT"
                            Foreground="{StaticResource SubtleBrush}"
                            FontSize="10"
@@ -318,6 +321,45 @@
                                       SelectionChanged="Control_Changed" />
                         </Grid>
                     </StackPanel>
+                </Border>
+
+                <TextBlock Text="APPARENCE"
+                           Foreground="{StaticResource SubtleBrush}"
+                           FontSize="10"
+                           FontWeight="Bold"
+                           Margin="2,17,0,8" />
+                <Border Style="{StaticResource CardStyle}">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Couleur du thème"
+                                       Foreground="#DCE3EC"
+                                       FontSize="12" />
+                            <TextBlock Text="Fond et icône de la zone de notification"
+                                       Foreground="{StaticResource SubtleBrush}"
+                                       FontSize="9"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
+                        <Button HorizontalAlignment="Right"
+                                Padding="10,6"
+                                Background="#202833"
+                                BorderBrush="#34404F"
+                                BorderThickness="1"
+                                Cursor="Hand"
+                                Click="ThemeColorButton_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Border x:Name="ThemeColorPreview"
+                                        Width="18"
+                                        Height="18"
+                                        CornerRadius="5"
+                                        Margin="0,0,8,0" />
+                                <TextBlock x:Name="ThemeColorHexText"
+                                           Foreground="#DCE3EC"
+                                           FontFamily="Cascadia Mono, Consolas"
+                                           FontSize="11"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
                 </Border>
 
                 <TextBlock Text="VUE DOCKÉE"
@@ -467,6 +509,7 @@
                             Click="ResetButton_Click" />
                 </Grid>
             </StackPanel>
+            </ScrollViewer>
         </Grid>
     </Border>
 </Window>

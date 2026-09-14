@@ -6,7 +6,7 @@ namespace ConradSensor;
 
 internal static class TrayIconRenderer
 {
-    public static Icon Create(double? celsius, ThermalLevel level)
+    public static Icon Create(double? celsius, string themeColorHex)
     {
         const int size = 64;
         using var bitmap = new Bitmap(
@@ -17,13 +17,7 @@ internal static class TrayIconRenderer
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
         graphics.Clear(Color.Transparent);
 
-        var accent = level switch
-        {
-            ThermalLevel.Hot => Color.FromArgb(255, 123, 114),
-            ThermalLevel.Warm => Color.FromArgb(255, 190, 85),
-            ThermalLevel.Unavailable => Color.FromArgb(140, 151, 168),
-            _ => Color.FromArgb(85, 230, 165)
-        };
+        var accent = ColorTranslator.FromHtml(themeColorHex);
 
         using var background = new SolidBrush(Color.FromArgb(255, 20, 25, 32));
         using var border = new Pen(accent, 6);

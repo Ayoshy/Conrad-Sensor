@@ -10,12 +10,14 @@
     <AssemblyTitle>Conrad Sensor</AssemblyTitle>
     <Product>Conrad Sensor</Product>
     <Description>Compact temperature monitor for the Conrad PC</Description>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <StartupObject>ConradSensor.App</StartupObject>
+    <ApplicationIcon>Assets\ConradSensor.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
   </ItemGroup>
 

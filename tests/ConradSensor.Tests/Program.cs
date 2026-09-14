@@ -16,6 +16,9 @@ var normalizedSettings = AppSettingsService.Normalize(new AppSettings
 });
 Check("settings interval fallback", normalizedSettings.RefreshIntervalSeconds == 2);
 Check("settings corner fallback", normalizedSettings.DockCorner == DockCorner.TopRight);
+Check("settings theme fallback", normalizedSettings.ThemeColorHex == AppSettings.DefaultThemeColorHex);
+Check("settings theme normalization", AppSettingsService.Normalize(
+    new AppSettings { ThemeColorHex = "#12abEF" }).ThemeColorHex == "#12ABEF");
 
 var gpuControlState = new GpuControlState(
     Available: true,
@@ -71,7 +74,8 @@ try
         StartupBehavior = StartupBehavior.Docked,
         DockCorner = DockCorner.BottomLeft,
         DockedAlwaysOnTop = false,
-        LastView = WindowView.Docked
+        LastView = WindowView.Docked,
+        ThemeColorHex = "#2F80ED"
     };
     settingsService.Save(expectedSettings);
     Check("settings persistence", settingsService.Load() == expectedSettings);
@@ -241,6 +245,8 @@ if (args.Contains(
         restored.ThermalLimitCelsius ==
         before.ThermalLimitCelsius);
 }
+
+await WallpaperBridgeChecks.Run(Check);
 
 if (failures.Count > 0)
 {

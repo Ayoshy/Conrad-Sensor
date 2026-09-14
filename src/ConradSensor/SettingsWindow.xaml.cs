@@ -6,6 +6,7 @@ using InputKey = System.Windows.Input.Key;
 using InputKeyEventArgs = System.Windows.Input.KeyEventArgs;
 using InputMouseButtonEventArgs = System.Windows.Input.MouseButtonEventArgs;
 using InputMouseButtonState = System.Windows.Input.MouseButtonState;
+using Forms = System.Windows.Forms;
 
 namespace ConradSensor;
 
@@ -39,6 +40,10 @@ public partial class SettingsWindow : Window
             Select(DockCornerCombo, _settings.DockCorner);
             AlwaysOnTopToggle.IsChecked = _settings.DockedAlwaysOnTop;
             StartWithWindowsToggle.IsChecked = _settings.StartWithWindows;
+            ThemeColorPreview.Background = new SolidColorBrush(
+                (Color)System.Windows.Media.ColorConverter.ConvertFromString(
+                    _settings.ThemeColorHex));
+            ThemeColorHexText.Text = _settings.ThemeColorHex;
         }
         finally
         {
@@ -227,6 +232,33 @@ public partial class SettingsWindow : Window
 
     private void ResetButton_Click(object sender, RoutedEventArgs e) =>
         ResetSettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    private void ThemeColorButton_Click(object sender, RoutedEventArgs e)
+    {
+        var current = System.Drawing.ColorTranslator.FromHtml(_settings.ThemeColorHex);
+        using var picker = new Forms.ColorDialog
+        {
+            AllowFullOpen = true,
+            AnyColor = true,
+            FullOpen = true,
+            Color = current
+        };
+        if (picker.ShowDialog() != Forms.DialogResult.OK)
+        {
+            return;
+        }
+
+        var selected = $"#{picker.Color.R:X2}{picker.Color.G:X2}{picker.Color.B:X2}";
+        var updated = AppSettingsService.Normalize(_settings with { ThemeColorHex = selected });
+        if (updated == _settings)
+        {
+            return;
+        }
+
+        _settings = updated;
+        ApplySettings(updated);
+        SettingsChanged?.Invoke(this, updated);
+    }
 
     private void TitleBar_MouseLeftButtonDown(object sender, InputMouseButtonEventArgs e)
     {
